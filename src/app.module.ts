@@ -4,6 +4,10 @@ import { AppService } from './app.service'
 import { ConfigModule, ConfigService } from '@nestjs/config'
 import { MongooseModule } from '@nestjs/mongoose'
 import { UserModule } from './user/user.module'
+import { JwtModule, JwtModuleOptions } from '@nestjs/jwt'
+import { PassportModule } from '@nestjs/passport'
+import { InterviewModule } from './interview/interview.module'
+import { JwtStrategy } from './auth/jwt.strategy'
 
 @Module({
   imports: [
@@ -23,10 +27,33 @@ import { UserModule } from './user/user.module'
       }),
       inject: [ConfigService]
     }),
-    UserModule
+    PassportModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      // 异步配置 JWT
+      useFactory: async (
+        configService: ConfigService
+      ): Promise<JwtModuleOptions> => {
+        return {
+          // 秘钥
+          secret:
+            configService.get<string>('JWT_SECRET') || 'yvzhidao-secret-key',
+          // token 7 天后过期
+          signOptions: {
+            // Token 过期时间：7天
+            expiresIn: configService.get<string>('JWT_EXPIRATION', '7d') as any
+          }
+        }
+      },
+      inject: [ConfigService],
+      // 全局配置， 任何 Module 都能注入 JwtService
+      global: true
+    }),
+    UserModule,
+    InterviewModule
   ],
 
   controllers: [AppController],
-  providers: [AppService]
+  providers: [AppService, JwtStrategy]
 })
 export class AppModule {}
